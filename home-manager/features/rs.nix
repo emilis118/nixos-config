@@ -109,8 +109,51 @@
   };
 
   vpnAvailable = osConfig.nordvpn.enable;
+
+  # Jagex's official Linux launcher (beta) only ships as an AppImage that
+  # updates itself by rewriting $APPIMAGE in place, so it lives as a writable
+  # file in $HOME rather than in the store. Drop a new download at:
+  jagexDir = "$HOME/.local/share/Jagex Launcher";
+  jagexImage = "${jagexDir}/jagex-launcher.AppImage";
+
+  # The launcher "installs" RuneLite by downloading upstream's generic-Linux
+  # RuneLite.AppImage into games/runelite/ and exec'ing it with the account
+  # session in JX_SESSION_ID/JX_CHARACTER_ID/JX_DISPLAY_NAME (and --configure
+  # for the Configure button). That AppImage can't run on NixOS, so we put
+  # this in its place and hand off to the packaged client instead.
+  runeliteShim = pkgs.writeShellScript "jagex-runelite-shim" ''
+    # appimage-run exports APPIMAGE pointing at the *Jagex* launcher; RuneLite's
+    # ForkLauncher sees it, thinks it is itself an AppImage, and tries to fork
+    # by exec'ing that file (EACCES, client never appears). Strip it.
+    unset APPIMAGE APPDIR ARGV0 OWD
+    exec ${pkgs.runelite}/bin/runelite "$@"
+  '';
+
+  jagexLauncher = pkgs.writeShellApplication {
+    name = "jagex-launcher";
+    runtimeInputs = [pkgs.appimage-run pkgs.coreutils pkgs.libnotify];
+    text = ''
+      img="${jagexImage}"
+      if [ ! -f "$img" ]; then
+        notify-send -a jagex -u critical "Jagex Launcher" "missing $img"
+        exit 1
+      fi
+      # Re-placed on every start: the launcher may "refresh" the install and
+      # overwrite it with the real AppImage. A copy, not a store symlink, so
+      # such a refresh can still write the path instead of erroring out.
+      install -Dm755 ${runeliteShim} "${jagexDir}/games/runelite/RuneLite.AppImage"
+      exec appimage-run "$img" "$@"
+    '';
+  };
 in {
-  home.packages = [pkgs.runelite] ++ lib.optional vpnAvailable runeliteVpn;
+  home.packages = [pkgs.runelite jagexLauncher] ++ lib.optional vpnAvailable runeliteVpn;
+
+  xdg.desktopEntries.jagex-launcher = {
+    name = "Jagex Launcher";
+    exec = "jagex-launcher";
+    icon = "runelite";
+    categories = ["Game"];
+  };
 
   # The runelite package ships its own "RuneLite" entry, which stays the
   # no-VPN way in. This is the tunnelled one; i3 routes both to $ws4 by window
