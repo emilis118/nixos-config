@@ -3,6 +3,10 @@
     ./roles/work.nix
     ./features/marketplace-notifications
     ./features/freecad.nix
+    # off for now (no gateway service, no `openclaw` CLI); uncomment to bring
+    # it back. Its sops secrets stay declared in hosts/work_pc either way.
+    # ./features/openclaw.nix
+    ./features/opencode.nix
   ];
 
   xsession = {

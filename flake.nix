@@ -32,6 +32,12 @@
     # spending ten minutes indexing nixpkgs; used in features/cli/shell-tools.nix
     nix-index-database.url = "github:nix-community/nix-index-database";
     nix-index-database.inputs.nixpkgs.follows = "nixpkgs";
+    # OpenClaw agent: its Home Manager module (features/openclaw.nix, work_pc
+    # only) plus the overlay that provides `pkgs.openclaw`. Upstream tracks
+    # nixos-unstable; following ours keeps a second nixpkgs out of the lock.
+    nix-openclaw.url = "github:openclaw/nix-openclaw";
+    nix-openclaw.inputs.nixpkgs.follows = "nixpkgs";
+    nix-openclaw.inputs.home-manager.follows = "home-manager";
   };
 
   outputs = {
@@ -50,6 +56,7 @@
       nixpkgs.overlays = [
         claude-code.overlays.default
         inputs.herdr.overlays.default
+        inputs.nix-openclaw.overlays.default
       ];
     };
     # Every host is put together the same way: its own configuration.nix,

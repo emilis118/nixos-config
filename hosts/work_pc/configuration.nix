@@ -22,6 +22,23 @@
   # mount points at.
   secrets.enable = true;
 
+  # Open WebUI API key for the lab workstation, read by OpenClaw
+  # (home-manager/features/openclaw.nix). Declared here, not in the shared
+  # secrets module, so the other hosts don't need the entry to activate.
+  # The gateway token is any random string: it is what `openclaw tui` and the
+  # gateway authenticate each other with. OpenClaw insists the file is owned
+  # by the user reading it, hence the owner.
+  sops.secrets = {
+    "openclaw/api_key" = {
+      owner = config.users.users.emilis.name;
+      mode = "0400";
+    };
+    "openclaw/gateway_token" = {
+      owner = config.users.users.emilis.name;
+      mode = "0400";
+    };
+  };
+
   # NordLynx, available but never automatic: this is a full tunnel, so while
   # it is up the /mnt/lab sshfs mount and anything else CERN-internal stops
   # resolving. Bring it up deliberately with `vpn up`, and `vpn down` before
