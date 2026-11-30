@@ -7,10 +7,60 @@
 # it loads the config, so the key stays out of the nix store.
 #
 # Like OpenClaw, unreachable while NordVPN is up.
-{osConfig, ...}: {
+{
+  osConfig,
+  pkgs,
+  lib,
+  ...
+}: let
+  # Language servers, the same set nixvim runs (features/cli/neovim.nix),
+  # minus marksman: opencode uses them to feed diagnostics back to the model
+  # after an edit, which is little use for markdown. Keys are opencode's
+  # built-in server ids, so these replace its defaults rather than add to them.
+  # Store paths, not PATH lookups: nixvim's servers aren't on PATH, and
+  # opencode's own downloads (switched off below) mostly don't run on NixOS.
+  lspServers = {
+    pyright = {
+      command = ["${pkgs.pyright}/bin/pyright-langserver" "--stdio"];
+      extensions = [".py" ".pyi"];
+    };
+    nixd = {
+      command = [(lib.getExe pkgs.nixd)];
+      extensions = [".nix"];
+    };
+    clangd = {
+      command = ["${pkgs.clang-tools}/bin/clangd"];
+      extensions = [".c" ".cc" ".cpp" ".cxx" ".h" ".hh" ".hpp" ".hxx"];
+    };
+    rust = {
+      command = [(lib.getExe pkgs.rust-analyzer)];
+      extensions = [".rs"];
+    };
+    lua-ls = {
+      command = [(lib.getExe pkgs.lua-language-server)];
+      extensions = [".lua"];
+    };
+  };
+in {
   programs.opencode = {
     enable = true;
+
+    # opencode would otherwise download any other built-in server it wants
+    # (bash, yaml, ...) on first use; on NixOS those prebuilt binaries mostly
+    # fail to start, so stick to the servers above.
+    package = pkgs.symlinkJoin {
+      name = "opencode-${pkgs.opencode.version}";
+      inherit (pkgs.opencode) meta version;
+      paths = [pkgs.opencode];
+      nativeBuildInputs = [pkgs.makeWrapper];
+      postBuild = ''
+        wrapProgram $out/bin/opencode --set OPENCODE_DISABLE_LSP_DOWNLOAD true
+      '';
+    };
+
     settings = {
+      lsp = lspServers;
+
       provider.workstation = {
         npm = "@ai-sdk/openai-compatible";
         name = "Lab workstation (llama.cpp)";
