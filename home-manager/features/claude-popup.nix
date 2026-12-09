@@ -8,6 +8,13 @@
   # below and by the toggle check in the script
   class = "claude-popup";
 
+  # The popup is for quick questions, so it starts on a faster, cheaper model
+  # than the account default. Only this session is affected: --model doesn't
+  # touch settings.json, so plain `claude` everywhere else keeps its default.
+  # `/model` inside the popup still switches if a question turns out hard.
+  # "haiku" for even faster answers.
+  model = "sonnet";
+
   # Toggle: the first press opens a floating alacritty running claude in the
   # middle of the screen, the next press kills it (from anywhere - the window
   # doesn't need focus). Leaving claude (Ctrl+D, or /exit) also closes it,
@@ -31,6 +38,10 @@
       mkdir -p "$dir"
       cd "$dir"
 
+      # Personal profile, same as `claude-p` (features/cli/claude.nix).
+      # alacritty passes the env on to claude.
+      export CLAUDE_CONFIG_DIR="${config.home.homeDirectory}/.claude-personal"
+
       # Background is the palette's (features/theme.nix), like rofi's, and near
       # opaque, so the popup reads as a launcher over the windows behind it
       # rather than another 0.8-opacity terminal.
@@ -41,7 +52,7 @@
         -o 'window.padding.x=12' \
         -o 'window.padding.y=10' \
         -o 'colors.primary.background="${config.theme.palette.bg}"' \
-        -e ${pkgs.claude-code}/bin/claude
+        -e ${pkgs.claude-code}/bin/claude --model ${model}
     '';
   };
 in {
