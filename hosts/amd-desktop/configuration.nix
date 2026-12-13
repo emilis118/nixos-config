@@ -21,6 +21,13 @@
   # Networking
   networking.hostName = "amd-desktop";
 
+  # NixOS defaults mouse middle-button emulation to ON: pressing left+right
+  # within a few ms is merged into a single middle click and the left click
+  # is swallowed. In CS2 that meant a simultaneous left+right click never
+  # fired (the game saw only MOUSE3, which is unbound). The DeathAdder has a
+  # real middle button, so emulation buys nothing here.
+  services.libinput.mouse.middleEmulation = false;
+
   # This CPU has one bad physical core. rasdaemon decodes every event
   # identically: bank 1 (Instruction Fetch Unit), "IC data array parity",
   # Ext Err Code 3, level L1, mem-tx instruction fetch — a stuck-bad L1
