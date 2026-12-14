@@ -60,7 +60,8 @@ in {
         # Sent as `Authorization: Bearer`, which is what llama-server's
         # --api-key checks. Tool calls need llama-server started with --jinja.
         api = "openai-completions";
-        baseUrl = "http://pccag4556.cern.ch:8080/v1";
+        # HTTPS with a self-signed cert, trusted by the gateway service below.
+        baseUrl = "https://pccag4556.cern.ch:8080/v1";
         apiKey = {
           source = "env";
           provider = "default";
@@ -90,4 +91,10 @@ in {
   # Upstream's unit has no [Install] section, so nothing starts it and
   # `openclaw tui` finds no gateway. Start it with the user session.
   systemd.user.services.openclaw-gateway.Install.WantedBy = ["default.target"];
+
+  # llama-server on the workstation speaks HTTPS with a self-signed cert. The
+  # gateway makes the model calls, so trust that cert there (and only there).
+  systemd.user.services.openclaw-gateway.Service.Environment = [
+    "NODE_EXTRA_CA_CERTS=${./llama-workstation-cert.pem}"
+  ];
 }

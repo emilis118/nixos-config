@@ -6,7 +6,7 @@
 # model, both on :8080), so pick in /models whichever one is loaded.
 #
 # The API key is the same sops secret OpenClaw reads, `openclaw/api_key`
-# (hosts/work_pc/configuration.nix). opencode substitutes `{file:...}` when
+# (declared in hosts/work_pc and hosts/work_laptop configuration.nix). opencode substitutes `{file:...}` when
 # it loads the config, so the key stays out of the nix store.
 #
 # Like OpenClaw, unreachable while NordVPN is up.
@@ -51,13 +51,17 @@ in {
     # opencode would otherwise download any other built-in server it wants
     # (bash, yaml, ...) on first use; on NixOS those prebuilt binaries mostly
     # fail to start, so stick to the servers above.
+    # NODE_EXTRA_CA_CERTS: trust the workstation's self-signed TLS cert (see
+    # llama-workstation-cert.pem) for opencode only, not system-wide.
     package = pkgs.symlinkJoin {
       name = "opencode-${pkgs.opencode.version}";
       inherit (pkgs.opencode) meta version;
       paths = [pkgs.opencode];
       nativeBuildInputs = [pkgs.makeWrapper];
       postBuild = ''
-        wrapProgram $out/bin/opencode --set OPENCODE_DISABLE_LSP_DOWNLOAD true
+        wrapProgram $out/bin/opencode \
+          --set OPENCODE_DISABLE_LSP_DOWNLOAD true \
+          --set NODE_EXTRA_CA_CERTS ${./llama-workstation-cert.pem}
       '';
     };
 
@@ -68,7 +72,9 @@ in {
         npm = "@ai-sdk/openai-compatible";
         name = "Lab workstation (llama.cpp)";
         options = {
-          baseURL = "http://pccag4556.cern.ch:8080/v1";
+          # HTTPS with a self-signed cert (see the wrapper above); plain http
+          # on :8080 no longer answers.
+          baseURL = "https://pccag4556.cern.ch:8080/v1";
           apiKey = "{file:${osConfig.sops.secrets."openclaw/api_key".path}}";
         };
         models."gpt-oss-120b" = {

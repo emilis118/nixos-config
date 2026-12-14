@@ -5,6 +5,7 @@
   imports = [
     ./roles/work.nix
     ./features/laptop.nix
+    ./features/opencode.nix
   ];
 
   xsession.windowManager.i3.config.startup = [
