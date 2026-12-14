@@ -1,6 +1,9 @@
 # opencode: coding agent that works in the directory you start it from
 # (`opencode` in a project), pointed at the same gpt-oss-120b on the lab
 # workstation that OpenClaw uses (llama-server, OpenAI-compatible at /v1).
+# Qwen4 35B-A3B, the default, is served from the same port with the same
+# key, but the workstation runs only one model at a time (one launcher per
+# model, both on :8080), so pick in /models whichever one is loaded.
 #
 # The API key is the same sops secret OpenClaw reads, `openclaw/api_key`
 # (hosts/work_pc/configuration.nix). opencode substitutes `{file:...}` when
@@ -78,9 +81,20 @@ in {
             output = 8192;
           };
         };
+        models."qwen4-35b-a3b" = {
+          name = "Qwen4 35B-A3B";
+          tool_call = true;
+          # needs the server started with a matching context, e.g.
+          # `start-qwen4.ps1 -Ctx 131072` (default is 32768); keep in step
+          limit = {
+            context = 131072;
+            output = 16384;
+          };
+        };
       };
-      model = "workstation/gpt-oss-120b";
-      small_model = "workstation/gpt-oss-120b";
+      model = "workstation/qwen4-35b-a3b";
+      # no small_model: only one model is loaded at a time, so titles and
+      # summaries fall back to whichever model the session is using
 
       # nix owns the binary
       autoupdate = false;
