@@ -38,6 +38,9 @@
     nix-openclaw.url = "github:openclaw/nix-openclaw";
     nix-openclaw.inputs.nixpkgs.follows = "nixpkgs";
     nix-openclaw.inputs.home-manager.follows = "home-manager";
+    # Discord only (see the overlay below). Not following anything: the point
+    # is a newer package than the release branch has.
+    nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
   };
 
   outputs = {
@@ -57,6 +60,21 @@
         claude-code.overlays.default
         inputs.herdr.overlays.default
         inputs.nix-openclaw.overlays.default
+        # Discord from unstable. The release branch's Discord (1.0.159) lags
+        # the web client, which Discord serves live: the client downloads
+        # OpenH264 2.7.0 and deletes every other version, while the old
+        # host's core.asar still points the voice engine at 2.5.1. With the
+        # file gone the H.264 decoder fails to init, so most friends' streams
+        # never load (only ones that fall back to VP8/AV1 do). Unstable's
+        # 1.0.171 expects 2.7.0. Drop this when the release branch catches up.
+        (final: prev: {
+          discord =
+            (import inputs.nixpkgs-unstable {
+              inherit (prev.stdenv.hostPlatform) system;
+              config.allowUnfree = true;
+            })
+            .discord;
+        })
       ];
     };
     # Every host is put together the same way: its own configuration.nix,
