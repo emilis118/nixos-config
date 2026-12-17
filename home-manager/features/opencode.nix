@@ -1,9 +1,10 @@
 # opencode: coding agent that works in the directory you start it from
 # (`opencode` in a project), pointed at the same gpt-oss-120b on the lab
 # workstation that OpenClaw uses (llama-server, OpenAI-compatible at /v1).
-# Qwen4 35B-A3B, the default, is served from the same port with the same
-# key, but the workstation runs only one model at a time (one launcher per
-# model, both on :8080), so pick in /models whichever one is loaded.
+# Qwen4 35B-A3B (the default) and DeepSeek 4.1 Flash are served from the
+# same port with the same key, but the workstation runs only one model at a
+# time (one launcher per model, all on :8080), so pick in /models whichever
+# one is loaded.
 #
 # The API key is the same sops secret OpenClaw reads, `openclaw/api_key`
 # (declared in hosts/work_pc and hosts/work_laptop configuration.nix). opencode substitutes `{file:...}` when
@@ -94,6 +95,20 @@ in {
           # `start-qwen4.ps1 -Ctx 131072` (default is 32768); keep in step
           limit = {
             context = 131072;
+            output = 16384;
+          };
+        };
+        # id as the launcher's --alias sets it (llama-server ignores the
+        # requested model when it serves only one, so a mismatch is harmless);
+        # context must match its -c (`/props` -> n_ctx), keep in step. If it's
+        # bigger than n_ctx, opencode doesn't compact in time and the request
+        # fails once the window fills.
+        models."deepseek-4.1-flash" = {
+          name = "DeepSeek 4.1 Flash";
+          tool_call = true;
+          reasoning = true;
+          limit = {
+            context = 65536;
             output = 16384;
           };
         };
