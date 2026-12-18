@@ -16,6 +16,7 @@
     # laptop diagnostics tooling
     ./../shared/optional/laptop.nix
     ./../shared/optional/steam.nix
+    ./../shared/optional/rs.nix # system side of home-manager/features/rs.nix
     # udev access for the CD drive and Lexia, passed through to the Windows VM
     ./../shared/optional/vm-usb-passthrough.nix
   ];

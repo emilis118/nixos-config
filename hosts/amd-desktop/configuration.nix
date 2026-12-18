@@ -15,6 +15,7 @@
     ./../shared/optional/nvidia.nix # driver + shader cache, shared with the other desktop
     ./../shared/optional/blocky.nix
     ./../shared/optional/steam.nix
+    ./../shared/optional/rs.nix # system side of home-manager/features/rs.nix
     ./../shared/optional/razer.nix
   ];
 
