@@ -13,7 +13,9 @@
   # route around; on the laptop it means his internet never depends on
   # tailscaled being up. MagicDNS names don't resolve then, so reach a peer
   # by its address: `tailscale ip -4 tetis-laptop` looks it up from
-  # tailscaled itself, no DNS involved. The flag is remembered, and a later
+  # tailscaled itself, no DNS involved, and the `tetis` ssh alias
+  # (home-manager/features/cli/ssh.nix) does that for you. The flag is
+  # remembered, and a later
   # `tailscale up` without it refuses to run rather than quietly reverting it.
   services.tailscale = {
     enable = true;

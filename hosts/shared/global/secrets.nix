@@ -30,7 +30,9 @@ in {
 
     sshKeys = mkOption {
       type = types.listOf types.str;
-      default = ["lab_pc" "gitlab" "github"];
+      # tetis_laptop: my way into Dad's laptop (hosts/laptop, whose adminKeys
+      # holds the public half)
+      default = ["lab_pc" "gitlab" "github" "tetis_laptop"];
       example = ["lab_pc"];
       description = ''
         Names of ssh private keys to install into ~/.ssh. Each one must exist

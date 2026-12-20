@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  pkgs,
   osConfig,
   ...
 }:
@@ -38,6 +39,16 @@ with lib; let
     gitlab."gitlab.cern.ch" = {
       HostName = "gitlab.cern.ch";
       User = "git";
+    };
+    # Dad's laptop, over Tailscale: `ssh tetis`, and `--target-host tetis`
+    # for nixos-rebuild. The tailnet is joined with --accept-dns=false
+    # (hosts/shared/optional/tailscale.nix), so its name doesn't resolve;
+    # tailscaled still knows its address, and nc dials that. HostName stays
+    # the name, so known_hosts is keyed on it rather than on an address.
+    tetis_laptop."tetis" = {
+      HostName = "tetis-laptop";
+      User = "emilis";
+      ProxyCommand = "${pkgs.netcat-openbsd}/bin/nc $(${osConfig.services.tailscale.package}/bin/tailscale ip -4 %h) %p";
     };
   };
 

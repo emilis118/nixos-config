@@ -10,12 +10,13 @@
   pkgs,
   ...
 }: let
-  # Public halves of the ssh keys allowed in as me, one line per machine I
-  # maintain it from (`cat ~/.ssh/id_ed25519.pub` there; README "laptop").
+  # Public halves of the ssh keys allowed in as me: `ssh/tetis_laptop` from
+  # secrets/common.yaml, which sops-nix installs on my machines
+  # (`ssh-keygen -y -f ~/.ssh/tetis_laptop` prints it; README "laptop").
   # While this is empty, sshd takes my account password instead (still only
   # over Tailscale, see below); a key here switches password logins off on
   # the next rebuild.
-  adminKeys = [];
+  adminKeys = ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINrWv+gzR6LinR1j2Oe7b5gPUDlFnBPWay67TljxMCrn emilis -> tetis-laptop"];
 in {
   imports = [
     # Include the results of the hardware scan.
@@ -141,8 +142,9 @@ in {
   # (openFirewall = false), only on the tailscale interface. After joining
   # the tailnet, turn off key expiry for this machine in the Tailscale admin
   # console, or it drops off after 180 days and so does my way in.
-  # Rebuild from my own machine:
-  #   nixos-rebuild switch --flake .#laptop --target-host emilis@$(tailscale ip -4 tetis-laptop) --sudo --ask-sudo-password
+  # Rebuild from my own machine (`tetis` is the ssh alias from
+  # home-manager/features/cli/ssh.nix):
+  #   nixos-rebuild switch --flake .#laptop --target-host tetis --sudo --ask-sudo-password
   services.openssh = {
     enable = true;
     openFirewall = false;

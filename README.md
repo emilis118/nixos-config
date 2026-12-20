@@ -169,17 +169,32 @@ Reaching it (`hosts/laptop/configuration.nix`, `hosts/shared/optional/tailscale.
   through his router with nothing set up on it. Join each machine with
   `sudo tailscale up --accept-dns=false`, and *disable key expiry* for the
   laptop in the Tailscale admin console, or it falls off the tailnet after
-  180 days. With DNS left alone, peers are reached by address:
-  `tailscale ip -4 tetis-laptop`.
-- **ssh** — only on the tailscale interface, only as `emilis`. Key-only once
-  a public key is in `adminKeys` at the top of the host file (one per
-  machine I maintain it from: `ssh-keygen -t ed25519`, then the `.pub` line);
-  until then it takes my account password.
+  180 days. With DNS left alone, peers are reached by address
+  (`tailscale ip -4 tetis-laptop`), which the `tetis` ssh alias looks up on
+  its own.
+- **ssh** — `ssh tetis`. Only on the tailscale interface, only as `emilis`,
+  with the `ssh/tetis_laptop` key from `secrets/common.yaml` (installed on my
+  machines like the other keys). Key-only once its public half is in
+  `adminKeys` at the top of the host file; until then it takes my account
+  password. Making the key:
+
+  ```sh
+  d=$(mktemp -d -p "$XDG_RUNTIME_DIR")    # tmpfs, never touches the disk
+  ssh-keygen -t ed25519 -N "" -C "emilis -> tetis-laptop" -f "$d/tetis_laptop"
+  sops set secrets/common.yaml '["ssh"]["tetis_laptop"]' \
+    "$(python3 -c 'import json,sys; print(json.dumps(sys.stdin.read()))' < "$d/tetis_laptop")"
+  cat "$d/tetis_laptop.pub"               # -> adminKeys
+  rm -rf "$d"
+  ```
+
+  Do it before rebuilding anything: once `tetis_laptop` is in
+  `secrets.sshKeys`, sops-nix fails the build of every host with secrets
+  until the key exists in the file.
 - **rebuilding** — from my own machine, which builds much faster than the
   laptop and needs no repo checkout there:
 
   ```sh
-  nixos-rebuild switch --flake .#laptop --target-host emilis@$(tailscale ip -4 tetis-laptop) --sudo --ask-sudo-password
+  nixos-rebuild switch --flake .#laptop --target-host tetis --sudo --ask-sudo-password
   ```
 
 ## daq-laptop
