@@ -1,14 +1,14 @@
 # nixos-config
 
-NixOS + home-manager flake for six machines, all x86_64. Four of them are
-mine and run X11 + i3; `desktop` is Ieva's and `daq-laptop` is the lab's, and
-both run Plasma on Wayland.
+NixOS + home-manager flake for six machines, all x86_64. Three of them are
+mine and run X11 + i3; `desktop` is Ieva's, `laptop` is Dad's and
+`daq-laptop` is the lab's, and those run Plasma on Wayland.
 
 | host          | hostname     | what it is                                    |
 | ------------- | ------------ | --------------------------------------------- |
 | `desktop`     | `desktop`    | Ieva's NVIDIA gaming desktop, KDE, autologin (Chrome, Steam, Spotify, OnlyOffice) |
 | `amd-desktop` | `amd-desktop`| NVIDIA gaming desktop (Steam, CS2, blocky DNS), on a Ryzen 9 3900X + GTX 1070; its failing core 10 (CPUs 10+22) is taken offline at boot |
-| `laptop`      | `laptop`     | personal laptop                               |
+| `laptop`      | `tetis-laptop`| Dad's laptop (i5-8250U), KDE, Firefox + OnlyOffice, admin over Tailscale |
 | `work_pc`     | `pcte276928` | CERN desktop, two monitors, `/mnt/lab` sshfs  |
 | `work_laptop` | `lapte277203`| CERN laptop, fingerprint reader, `/mnt/lab`   |
 | `daq-laptop`  | `lapte234119`| cryo lab DAQ laptop, KDE, shared, reachable remotely |
@@ -40,9 +40,9 @@ hosts/
   <host>/hardware-configuration.nix
   shared/global/              imported by every host (boot, nix, locale, fonts, zsh)
   shared/optional/            opt-in per host (i3, kde, nvidia, steam, razer,
-                              blocky, laptop, cern-lab, remote-access)
+                              blocky, laptop, cern-lab, remote-access, tailscale)
   shared/users/<user>/        the accounts (emilis everywhere, ieva on desktop,
-                              cryolab on daq-laptop)
+                              tetis on laptop, cryolab on daq-laptop)
 home-manager/
   <host>.nix                  per-host home profile: a role + what sets the host apart
   <host>-<user>.nix           second profile on a host that isn't only mine
@@ -153,6 +153,34 @@ Clears itself at login.
 `nvim` is built with [nixvim](https://github.com/nix-community/nixvim) in
 `home-manager/features/cli/neovim.nix` — plugins, LSP and keymaps are all in
 that file, there is no lua to keep in sync outside the flake.
+
+## laptop
+
+Dad's machine, formerly my personal laptop; it stays at his home. `tetis` is
+his account: autologin into Plasma made to look like Windows, with no lock
+screen (`home-manager/laptop-tetis.nix`), Firefox (uBlock Origin
+force-installed, also the PDF viewer) and OnlyOffice and not much else. My
+account is admin only, shell profile, and hidden from the login screen. The
+host carries no sops secrets and isn't a recipient in `.sops.yaml`.
+
+Reaching it (`hosts/laptop/configuration.nix`, `hosts/shared/optional/tailscale.nix`):
+
+- **Tailscale** — on both ends (the laptop and amd-desktop), so it gets
+  through his router with nothing set up on it. Join each machine with
+  `sudo tailscale up --accept-dns=false`, and *disable key expiry* for the
+  laptop in the Tailscale admin console, or it falls off the tailnet after
+  180 days. With DNS left alone, peers are reached by address:
+  `tailscale ip -4 tetis-laptop`.
+- **ssh** — only on the tailscale interface, only as `emilis`. Key-only once
+  a public key is in `adminKeys` at the top of the host file (one per
+  machine I maintain it from: `ssh-keygen -t ed25519`, then the `.pub` line);
+  until then it takes my account password.
+- **rebuilding** — from my own machine, which builds much faster than the
+  laptop and needs no repo checkout there:
+
+  ```sh
+  nixos-rebuild switch --flake .#laptop --target-host emilis@$(tailscale ip -4 tetis-laptop) --sudo --ask-sudo-password
+  ```
 
 ## daq-laptop
 

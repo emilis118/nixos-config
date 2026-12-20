@@ -1,4 +1,4 @@
-# What every personal machine (desktop, amd-desktop, laptop) gets on top of
+# What every personal machine (amd-desktop) gets on top of
 # ./global: the i3 session, games and chat. A host imports this and adds only
 # what sets it apart — polybar toggles, an xrandr line, the odd extra app.
 {

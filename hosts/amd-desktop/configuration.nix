@@ -17,6 +17,9 @@
     ./../shared/optional/steam.nix
     ./../shared/optional/rs.nix # system side of home-manager/features/rs.nix
     ./../shared/optional/razer.nix
+    # to maintain Dad's laptop; joined with --accept-dns=false so blocky
+    # stays the resolver (see the module)
+    ./../shared/optional/tailscale.nix
   ];
 
   # Networking

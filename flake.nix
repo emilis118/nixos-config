@@ -19,8 +19,9 @@
     sops-nix.url = "github:Mic92/sops-nix";
     sops-nix.inputs.nixpkgs.follows = "nixpkgs";
     # Plasma settings (panels, theme, keyboard layouts) as home-manager
-    # options; used only in Ieva's profile on `desktop`. No release branches,
-    # trunk only, so it follows our nixpkgs and home-manager.
+    # options; used in the Plasma profiles (Ieva on `desktop`, Dad on
+    # `laptop`). No release branches, trunk only, so it follows our nixpkgs
+    # and home-manager.
     plasma-manager.url = "github:nix-community/plasma-manager";
     plasma-manager.inputs.nixpkgs.follows = "nixpkgs";
     plasma-manager.inputs.home-manager.follows = "home-manager";
@@ -120,7 +121,9 @@
       # See hosts/desktop and hosts/shared/users/ieva.
       desktop = {extraHomeUsers = ["ieva"];};
       amd-desktop = {};
-      laptop = {};
+      # Dad's laptop now (Plasma, `tetis`); mine is the admin account, reached
+      # over Tailscale. See hosts/laptop and hosts/shared/users/tetis.
+      laptop = {extraHomeUsers = ["tetis"];};
       work_pc = {};
       work_laptop = {};
       # shared lab machine: `cryolab` is the account the lab logs in with,
