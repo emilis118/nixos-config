@@ -1,6 +1,6 @@
 # nixos-config
 
-NixOS + home-manager flake for six machines, all x86_64. Three of them are
+NixOS + home-manager flake for seven machines, all x86_64. Four of them are
 mine and run X11 + i3; `desktop` is Ieva's, `laptop` is Dad's and
 `daq-laptop` is the lab's, and those run Plasma on Wayland.
 
@@ -9,6 +9,7 @@ mine and run X11 + i3; `desktop` is Ieva's, `laptop` is Dad's and
 | `desktop`     | `desktop`    | Ieva's NVIDIA gaming desktop, KDE, autologin (Chrome, Steam, Spotify, OnlyOffice) |
 | `amd-desktop` | `amd-desktop`| NVIDIA gaming desktop (Steam, CS2, blocky DNS), on a Ryzen 9 3900X + GTX 1070; its failing core 10 (CPUs 10+22) is taken offline at boot |
 | `laptop`      | `tetis-laptop`| Dad's laptop (i5-8250U), KDE, Firefox + OnlyOffice, admin over Tailscale |
+| `personal-laptop` | `personal-laptop` | my personal laptop, same setup `laptop` had before it became Dad's |
 | `work_pc`     | `pcte276928` | CERN desktop, two monitors, `/mnt/lab` sshfs  |
 | `work_laptop` | `lapte277203`| CERN laptop, fingerprint reader, `/mnt/lab`   |
 | `daq-laptop`  | `lapte234119`| cryo lab DAQ laptop, KDE, shared, reachable remotely |
@@ -196,6 +197,34 @@ Reaching it (`hosts/laptop/configuration.nix`, `hosts/shared/optional/tailscale.
   ```sh
   nixos-rebuild switch --flake .#laptop --target-host tetis --sudo --ask-sudo-password
   ```
+
+## personal-laptop
+
+My laptop, set up the way `laptop` was before it went to Dad. Two things can
+only be done on the machine:
+
+1. **hardware** — the committed `hardware-configuration.nix` is a placeholder.
+   From the installer, with the partitions (including swap, for hibernation)
+   mounted under `/mnt`:
+
+   ```sh
+   nixos-generate-config --root /mnt --show-hardware-config \
+     > hosts/personal-laptop/hardware-configuration.nix
+   ```
+
+2. **secrets** — off at first, and the VPN with them. After the first boot:
+
+   ```sh
+   # on the laptop: make its key, print the public half
+   sudo mkdir -p /var/lib/sops-nix
+   sudo nix shell nixpkgs#age -c age-keygen -o /var/lib/sops-nix/key.txt
+   # where the admin key lives, once the public half is in .sops.yaml (a
+   # `&personal-laptop` key, and `*personal-laptop` under common.yaml)
+   sops updatekeys secrets/common.yaml
+   ```
+
+   Then set `secrets.enable = true` in `hosts/personal-laptop/configuration.nix`
+   and rebuild.
 
 ## daq-laptop
 

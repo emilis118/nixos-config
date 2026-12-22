@@ -1,5 +1,5 @@
-# What every personal machine (amd-desktop) gets on top of
-# ./global: the i3 session, games and chat. A host imports this and adds only
+# What every personal machine (amd-desktop, personal-laptop) gets on
+# top of ./global: the i3 session, games and chat. A host imports this and adds only
 # what sets it apart — polybar toggles, an xrandr line, the odd extra app.
 {
   imports = [

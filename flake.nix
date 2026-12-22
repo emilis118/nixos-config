@@ -9,10 +9,6 @@
     # only used through its overlay, which builds against our pkgs anyway —
     # without this the lock carries a second, unused nixpkgs-unstable
     claude-code.inputs.nixpkgs.follows = "nixpkgs";
-    # herdr: terminal multiplexer for AI agents; not in nixpkgs, so take the
-    # upstream flake's overlay (exposes `herdr`, used in features/cli).
-    herdr.url = "github:ogulcancelik/herdr";
-    herdr.inputs.nixpkgs.follows = "nixpkgs";
     nixvim.url = "github:nix-community/nixvim/nixos-26.05";
     nixvim.inputs.nixpkgs.follows = "nixpkgs";
     # age-encrypted secrets checked into this repo; see SOPS-SETUP.md
@@ -59,7 +55,6 @@
     overlaysModule = {
       nixpkgs.overlays = [
         claude-code.overlays.default
-        inputs.herdr.overlays.default
         inputs.nix-openclaw.overlays.default
         # Discord from unstable. The release branch's Discord (1.0.159) lags
         # the web client, which Discord serves live: the client downloads
@@ -124,6 +119,7 @@
       # Dad's laptop now (Plasma, `tetis`); mine is the admin account, reached
       # over Tailscale. See hosts/laptop and hosts/shared/users/tetis.
       laptop = {extraHomeUsers = ["tetis"];};
+      personal-laptop = {};
       work_pc = {};
       work_laptop = {};
       # shared lab machine: `cryolab` is the account the lab logs in with,
@@ -146,7 +142,7 @@
     # nixosConfigurations.<name> toplevel is a derivation), which catches
     # option renames and typos without a rebuild. The hosts are deliberately
     # not listed under `checks` as well: checks get *built*, so that turned a
-    # plain `nix flake check` into building all six system closures. The one
+    # plain `nix flake check` into building every system closure. The one
     # check here is cheap, so no --no-build is needed.
     checks.${system}.formatting =
       pkgsFor.runCommand "check-formatting" {

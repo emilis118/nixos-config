@@ -35,7 +35,7 @@ with lib; let
   '';
 
   # The toggle scripts run in polybar tail mode: they loop, re-rendering
-  # every second (inotifywait timeout) and *immediately* when a click
+  # every few seconds (inotifywait timeout) and *immediately* when a click
   # handler touches the state file, so toggles react without polling lag.
   cpuScript = lib.getExe (pkgs.writeShellApplication {
     name = "polybar-cpu";
@@ -118,7 +118,7 @@ with lib; let
       render
 
       while :; do
-          if inotifywait -qq -t 1 -e close_write "$STATE_FILE" 2>/dev/null; then
+          if inotifywait -qq -t 2 -e close_write "$STATE_FILE" 2>/dev/null; then
               render # toggle clicked: redraw right away with cached usage
           else
               sample
@@ -152,8 +152,7 @@ with lib; let
       fi
 
       render() {
-          used=$(free | awk '/^Mem/ {printf("%.1f", $3/1024/1024)}')
-          total=$(free | awk '/^Mem/ { printf("%.1f", $2/1024/1024) }')
+          read -r used total < <(free | awk '/^Mem/ {printf("%.1f %.1f\n", $3/1024/1024, $2/1024/1024)}')
 
           if grep -q "1" "$STATE_FILE"; then
               percentage=$(awk "BEGIN {printf \"%.0f\n\", $used/$total*100}")
@@ -170,7 +169,7 @@ with lib; let
 
       render
       while :; do
-          inotifywait -qq -t 1 -e close_write "$STATE_FILE" 2>/dev/null
+          inotifywait -qq -t 5 -e close_write "$STATE_FILE" 2>/dev/null
           render
       done
     '';
@@ -203,16 +202,15 @@ with lib; let
       fi
 
       render() {
+          # one call for everything: each nvidia-smi start is what costs
+          IFS=', ' read -r LOAD TEMP MEM_USED MEM_TOTAL < <(nvidia-smi \
+              --query-gpu=utilization.gpu,temperature.gpu,memory.used,memory.total \
+              --format=csv,noheader,nounits)
+
           if grep -q "off" "$STATE_FILE"; then
-              LOAD=$(nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits)
               echo "%{F$c_icon}GPU%{F-} ''${LOAD}%"
               return
           fi
-
-          TEMP=$(nvidia-smi --query-gpu=temperature.gpu --format=csv,noheader,nounits)
-          MEM_USED=$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits)
-          MEM_TOTAL=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits)
-          LOAD=$(nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits)
 
           if [ "''${TEMP}" -gt "70" ]; then
               echo "%{F$c_icon}GPU%{F-} ''${LOAD}% %{F$c_alert}''${TEMP}%{F-}°C ''${MEM_USED}/''${MEM_TOTAL} MB"
@@ -223,7 +221,7 @@ with lib; let
 
       render
       while :; do
-          inotifywait -qq -t 1 -e close_write "$STATE_FILE" 2>/dev/null
+          inotifywait -qq -t 2 -e close_write "$STATE_FILE" 2>/dev/null
           render
       done
     '';
@@ -340,6 +338,34 @@ with lib; let
     '';
   });
 
+  # Main loop of the eth and wlan scripts: sleep until the kernel reports a
+  # link or address change, or a click touches the state file. The minute
+  # timeout is only a safety net for a missed event.
+  networkLoop = ''
+    render
+    while :; do
+        exec 3< <(
+            ip monitor link address 2>/dev/null &
+            inotifywait -qm -e close_write "$STATE_FILE" 2>/dev/null &
+            wait
+        )
+        while :; do
+            read -r -t 60 -u 3 _
+            rc=$?
+            # above 128 is the timeout, anything else non-zero is EOF
+            [ "$rc" -eq 0 ] || [ "$rc" -gt 128 ] || break
+            render
+            if [ "$rc" -eq 0 ]; then
+                # a (dis)connect is a burst of events: swallow it, then
+                # draw where it ended up
+                while read -r -t 0.3 -u 3 _; do :; done
+                render
+            fi
+        done
+        sleep 5
+    done
+  '';
+
   ethScript = lib.getExe (pkgs.writeShellApplication {
     name = "polybar-eth";
     runtimeInputs = [pkgs.coreutils pkgs.gawk pkgs.gnugrep pkgs.iproute2 pkgs.inotify-tools];
@@ -381,11 +407,7 @@ with lib; let
           echo ""
       }
 
-      render
-      while :; do
-          inotifywait -qq -t 1 -e close_write "$STATE_FILE" 2>/dev/null
-          render
-      done
+      ${networkLoop}
     '';
   });
 
@@ -394,7 +416,7 @@ with lib; let
   # internal/network because that one can't switch labels on a click.
   wlanScript = lib.getExe (pkgs.writeShellApplication {
     name = "polybar-wlan";
-    runtimeInputs = [pkgs.coreutils pkgs.gnugrep pkgs.networkmanager pkgs.inotify-tools];
+    runtimeInputs = [pkgs.coreutils pkgs.gnugrep pkgs.iproute2 pkgs.networkmanager pkgs.inotify-tools];
     bashOptions = [];
     text = ''
       ${scriptPalette}
@@ -439,11 +461,7 @@ with lib; let
           fi
       }
 
-      render
-      while :; do
-          inotifywait -qq -t 1 -e close_write "$STATE_FILE" 2>/dev/null
-          render
-      done
+      ${networkLoop}
     '';
   });
 
@@ -687,7 +705,8 @@ with lib; let
     '';
   });
 
-  # Month grid popped out under the clock. `cal` already lays the month out
+  # Month grid popped out under the clock; scroll, Left/Right or the arrow
+  # buttons change the month, the middle button returns to today. `cal` already lays the month out
   # in fixed 3-char columns (2-char right-aligned day + separator), so awk
   # can address a day cell by offset instead of pattern-matching a number
   # that also appears in the year — it only wraps today's digits in pango
@@ -716,7 +735,13 @@ with lib; let
       # left-aligned, so cal's own spacing is what lines the columns up);
       # trailing padding is not, and pango drops it anyway.
       # colours follow the rofi theme's (ROFI_* is set by the Docky bar)
-      text=$(cal | awk -v d="$(date +%-d)" \
+      grid() {
+          # today is only highlighted in its own month
+          local today=0
+          [ "$1" -eq 0 ] && today=$(date +%-d)
+          # counted from the 1st: "31 January + 1 month" would land in March
+          read -r month year < <(date -d "$(date +%Y-%m-01) $1 months" "+%-m %Y")
+          cal "$month" "$year" | awk -v d="$today" \
           -v hl="''${ROFI_PRIMARY:-${yellow}}" -v dim="''${ROFI_DISABLED:-${dim}}" \
           -v on="''${ROFI_ON_PRIMARY:-${palette.onPrimary}}" '
           $0 ~ /^[[:space:]]*$/ { next }                       # cal pads to 8 lines
@@ -736,9 +761,34 @@ with lib; let
               }
               sub(/[ \t]+$/, "", out)
               print out
-          }')
+              rows++
+          }
+          # always six weeks tall, so the buttons stay put under the pointer
+          END { while (rows++ < 6) print " " }'
+      }
 
-      exec rofi -e "$text" -markup -theme "$theme" "''${place[@]}"
+      offset=0
+      sel=1 # start on the today button
+      while :; do
+          idx=$(printf '󰅁\n󰃭\n󰅂\n' | rofi -dmenu -theme "$theme" \
+              -mesg "$(grid "$offset")" -format i -selected-row "$sel" "''${place[@]}" \
+              -me-select-entry "" -me-accept-entry MousePrimary \
+              -ml-row-up "" -ml-row-down "" \
+              -kb-move-char-back "" -kb-move-char-forward "" \
+              -kb-custom-1 "Left,ScrollUp" -kb-custom-2 "Right,ScrollDown")
+          case $? in
+              0) sel=$idx ;;
+              10) idx=0 ;;
+              11) idx=2 ;;
+              *) exit 0 ;;
+          esac
+          case "$idx" in
+              0) offset=$((offset - 1)) ;;
+              1) offset=0 ;;
+              2) offset=$((offset + 1)) ;;
+              *) exit 0 ;;
+          esac
+      done
     '';
   });
 
@@ -839,9 +889,72 @@ with lib; let
     '';
   });
 
-  modulesRight = concatStringsSep " " (
+  # The rarely used icons, folded away behind a chevron. They start hidden
+  # (`hidden = true` on each); the chevron is two modules, one per direction,
+  # and a click flips the visibility of the lot. polybar-msg talks to every
+  # running bar, so all monitors open and close together.
+  extras =
     ["wallpaper" "car-wallpaper"]
     ++ optional cfg.marketplace "marketplace"
+    ++ optional cfg.lhc "lhc";
+
+  extrasScript = lib.getExe (pkgs.writeShellApplication {
+    name = "polybar-extras-toggle";
+    runtimeInputs = [polybarPkg];
+    bashOptions = [];
+    text = ''
+      for m in extras-open extras-close ${concatStringsSep " " extras}; do
+          polybar-msg action "#$m.module_toggle" >/dev/null
+      done
+    '';
+  });
+
+  # A bar is started per monitor, so a changed monitor layout needs a
+  # restart of whichever bar is up. i3 announces output changes over IPC,
+  # which covers cables, docks and autorandr alike without polling.
+  monitorWatchScript = lib.getExe (pkgs.writeShellApplication {
+    name = "polybar-monitor-watch";
+    runtimeInputs = [pkgs.i3 pkgs.jq pkgs.coreutils pkgs.systemd];
+    bashOptions = [];
+    text = ''
+      layout() {
+          i3-msg -t get_outputs 2>/dev/null |
+              jq -c '[.[] | select(.active) | {name, primary, rect}] | sort_by(.name)' 2>/dev/null
+      }
+
+      # i3 also reports changes that leave the layout as it was
+      check() {
+          local now
+          now=$(layout)
+          # i3 restarting, or every output off for a moment
+          { [ -n "$now" ] && [ "$now" != "[]" ]; } || return
+          if [ -n "$last" ] && [ "$now" != "$last" ]; then
+              if systemctl --user -q is-active polybar-docky.service; then
+                  systemctl --user restart polybar-docky.service
+              else
+                  systemctl --user restart polybar.service
+              fi
+          fi
+          last=$now
+      }
+
+      last=$(layout)
+      while :; do
+          while read -r _; do
+              # docking is a burst of events: wait until it settles
+              while read -r -t 2 _; do :; done
+              check
+          done < <(i3-msg -t subscribe -m '["output"]' 2>/dev/null)
+          # an i3 restart drops the subscription
+          sleep 2
+          check
+      done
+    '';
+  });
+
+  modulesRight = concatStringsSep " " (
+    extras
+    ++ ["extras-open" "extras-close"]
     ++ optional cfg.dnd "dnd"
     ++ ["volume"]
     ++ optional cfg.backlight "backlight"
@@ -849,7 +962,6 @@ with lib; let
     ++ ["filesystem" "memory" "cpu"]
     ++ optional cfg.gpu "gpu"
     ++ ["bluetooth" "failed-units" "config-sync"]
-    ++ optional cfg.lhc "lhc"
     ++ ["wlan" "eth"]
     ++ optional cfg.vpn "vpn"
     ++ ["powermenu"]
@@ -875,8 +987,8 @@ in {
       package = polybarPkg;
 
       # One bar per monitor: the primary gets bar/main (with the systray),
-      # the others get bar/aux. A monitor hotplug needs a service restart
-      # (mod+shift+r restarts i3, whose startup restarts this unit).
+      # the others get bar/aux. polybar-monitor-watch below restarts the
+      # unit when the monitor layout changes.
       script = ''
         # Kill bars left over from a previous session or the pre-systemd setup
         polybar-msg cmd quit >/dev/null 2>&1 || true
@@ -965,7 +1077,10 @@ in {
           type = "internal/fs";
           interval = 25;
           mount-0 = "/";
-          label-mounted = "%{F${yellow}}󰋊%{F-} %free%";
+          # Click opens Thunar. internal/fs ignores `click-left`, hence the
+          # action tag (see module/date). Launched by i3, not the bar, so a bar
+          # restart doesn't take the window down with its service.
+          label-mounted = "%{A1:i3-msg -q exec thunar:}%{F${yellow}}󰋊%{F-} %free%%{A}";
           label-unmounted-foreground = "\${colors.disabled}";
         };
 
@@ -1002,8 +1117,23 @@ in {
           click-left = "${gpuScript} toggle";
         };
 
+        # folds `extras` out and back in
+        "module/extras-open" = {
+          type = "custom/text";
+          format = "%{F${yellow}}󰅁%{F-}";
+          click-left = "${extrasScript}";
+        };
+
+        "module/extras-close" = {
+          type = "custom/text";
+          hidden = true;
+          format = "%{F${yellow}}󰅂%{F-}";
+          click-left = "${extrasScript}";
+        };
+
         "module/wallpaper" = {
           type = "custom/script";
+          hidden = true; # in `extras`
           exec = ''echo "%{F${yellow}}󰋩%{F-}"'';
           interval = 3600;
           click-left = "random-wallpaper";
@@ -1011,6 +1141,7 @@ in {
 
         "module/car-wallpaper" = {
           type = "custom/script";
+          hidden = true; # in `extras`
           exec = ''echo "%{F${yellow}}󰄋%{F-}"'';
           interval = 3600;
           click-left = "car-wallpaper";
@@ -1043,6 +1174,7 @@ in {
 
         "module/lhc" = {
           type = "custom/script";
+          hidden = true; # in `extras`
           exec = ''echo "%{F${yellow}}󰝨%{F-} LHC"'';
           interval = 3600;
           click-left = "${lhcView}";
@@ -1056,6 +1188,7 @@ in {
         # dims while it is off and the setting survives a reboot.
         "module/marketplace" = {
           type = "custom/script";
+          hidden = true; # in `extras`
           exec = "${marketplaceScript}";
           tail = true;
           click-left = "marketplace-check --notify-empty";
@@ -1166,6 +1299,19 @@ in {
     systemd.user.services.polybar.Service.Environment = mkForce [
       "PATH=${polybarPkg}/bin:${config.home.profileDirectory}/bin:/run/current-system/sw/bin:/run/wrappers/bin"
     ];
+
+    systemd.user.services.polybar-monitor-watch = {
+      Unit = {
+        Description = "Restart the bar when the monitor layout changes";
+        PartOf = ["graphical-session.target"];
+        After = ["graphical-session-pre.target"];
+      };
+      Service = {
+        ExecStart = monitorWatchScript;
+        Restart = "on-failure";
+      };
+      Install.WantedBy = ["graphical-session.target"];
+    };
 
     # Keeps origin/* fresh for the config-sync module. Fetch only, never
     # merges. BatchMode: if the key isn't in the agent yet (it's added on

@@ -304,6 +304,9 @@ with lib; let
   modulesRight = concatStringsSep " " (
     ["color-switch" "wallpaper" "car-wallpaper"]
     ++ optional cfg.marketplace "marketplace"
+    ++ optional cfg.lhc "lhc"
+    # folds the ones before it (all but color-switch) away, see polybar.nix
+    ++ ["extras-open" "extras-close"]
     ++ optional cfg.dnd "dnd"
     ++ ["volume"]
     ++ optional cfg.backlight "backlight"
@@ -311,7 +314,6 @@ with lib; let
     ++ ["filesystem" "memory" "cpu"]
     ++ optional cfg.gpu "gpu"
     ++ ["bluetooth" "failed-units"]
-    ++ optional cfg.lhc "lhc"
     ++ ["wlan" "eth"]
     ++ optional cfg.vpn "vpn"
     ++ ["xkeyboard"]
@@ -450,19 +452,35 @@ with lib; let
       interval = 30;
       mount-0 = "/";
       fixed-values = true;
-      label-mounted = "󰋊 %free%";
+      # click opens Thunar, as on the main bar
+      label-mounted = "%{A1:i3-msg -q exec thunar:}󰋊 %free%%{A}";
       label-unmounted = "󰋊 %mountpoint%: not mounted";
       label-unmounted-foreground = "\${color.foreground-alt}";
     };
 
+    "module/extras-open" = {
+      type = "custom/text";
+      format = "󰅁";
+      inherit (main."module/extras-open") click-left;
+    };
+
+    "module/extras-close" = {
+      type = "custom/text";
+      hidden = true;
+      format = "󰅂";
+      inherit (main."module/extras-close") click-left;
+    };
+
     "module/wallpaper" = {
       type = "custom/text";
+      hidden = true;
       format = "󰋩";
       click-left = "random-wallpaper";
     };
 
     "module/car-wallpaper" = {
       type = "custom/text";
+      hidden = true;
       format = "󰄋";
       click-left = "car-wallpaper";
       click-right = "car-wallpaper save";
@@ -470,6 +488,7 @@ with lib; let
 
     "module/lhc" = {
       type = "custom/text";
+      hidden = true;
       format = "󰝨 LHC";
       inherit (main."module/lhc") click-left click-right;
     };

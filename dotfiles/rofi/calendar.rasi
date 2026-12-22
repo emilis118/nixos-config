@@ -42,7 +42,8 @@ window {
 }
 
 mainbox {
-    children: [message];
+    spacing: 8px;
+    children: [message, listview];
 }
 
 message, error-message {
@@ -54,4 +55,31 @@ message, error-message {
 textbox {
     horizontal-align: 0.0;
     text-color: @fg;
+}
+
+/* previous month / today / next month */
+listview {
+    lines: 1;
+    columns: 3;
+    spacing: 8px;
+    fixed-height: true;
+}
+
+element {
+    children: [element-text]; /* no icon slot, it pushes the text off-centre */
+    padding: 4px 0px;
+    border-radius: @radius;
+    background-color: @bg-alt;
+    cursor: pointer;
+}
+
+element-text {
+    horizontal-align: 0.5;
+    text-color: inherit;
+    cursor: inherit;
+}
+
+element selected.normal {
+    background-color: @primary;
+    text-color: @on-primary;
 }
