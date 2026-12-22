@@ -6,6 +6,7 @@
     ./roles/work.nix
     ./features/laptop.nix
     ./features/opencode.nix
+    ./features/rs.nix
   ];
 
   xsession.windowManager.i3.config.startup = [

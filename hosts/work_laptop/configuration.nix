@@ -16,6 +16,7 @@
     ./../shared/optional/laptop.nix
     ./../shared/optional/cern-lab.nix # /mnt/lab sshfs + davfs2
     ./../shared/optional/eduvpn.nix # eduVPN client, for eduvpn.cern.ch
+    ./../shared/optional/rs.nix # system side of home-manager/features/rs.nix
   ];
 
   # Networking
