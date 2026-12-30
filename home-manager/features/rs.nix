@@ -148,8 +148,12 @@
 in {
   home.packages = [pkgs.runelite jagexLauncher] ++ lib.optional vpnAvailable runeliteVpn;
 
-  xdg.desktopEntries.jagex-launcher = {
-    name = "Jagex Launcher";
+  # Not named `jagex-launcher`: the launcher writes its own entry with that ID
+  # to ~/.local/share/applications on every start, which shadows ours and execs
+  # the AppImage directly, so the shim above never gets re-placed. That entry
+  # still shows up as plain "Jagex Launcher"; use this one.
+  xdg.desktopEntries.jagex-launcher-nix = {
+    name = "Jagex Launcher (NixOS)";
     exec = "jagex-launcher";
     icon = "runelite";
     categories = ["Game"];
